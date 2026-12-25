@@ -524,18 +524,29 @@ export default function App() {
                 ✏️ Upraviť zákazku
               </button>
 
-              <details>
-                <summary>Detail zákazky</summary>
-                <p>Telefón: {j.telefon}</p>
-                <p>Porucha: {j.porucha}</p>
-                <p>Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.</p>
+             <details>
+  <summary>Detail zákazky</summary>
 
-                {(j.diely || []).map((p, i) => (
-                  <p key={i}>
-                    {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
-                  </p>
-                ))}
-              </details>
+  <button
+    type="button"
+    className="edit"
+    onClick={() => editJob(j)}
+  >
+    ✏️ Upraviť túto zákazku
+  </button>
+
+  <p>Telefón: {j.telefon}</p>
+  <p>Porucha: {j.porucha}</p>
+  <p>
+    Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.
+  </p>
+
+  {(j.diely || []).map((p, i) => (
+    <p key={i}>
+      {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
+    </p>
+  ))}
+</details>
             </div>
           ))}
 
