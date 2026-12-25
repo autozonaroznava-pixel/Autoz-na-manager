@@ -303,7 +303,7 @@ async function deleteJob(j) {
         <button className="primary wide" type="submit">
           Prihlásiť sa
         </button>
-        <small>Autozona Manager · Bez DPH</small>
+        <small>AUTOzóna Manager</small>
       </form>
       <Styles />
     </div>
@@ -313,8 +313,8 @@ async function deleteJob(j) {
     <div className="app">
       <header>
         <div>
-          <h1>🔧 AUTOZONA</h1>
-          <small>ROŽŇAVA · MANAGER · BEZ DPH</small>
+          <h1>🔧 AUTOzóna Rožňava</h1>
+          <small></small>
         </div>
 
         <nav>
