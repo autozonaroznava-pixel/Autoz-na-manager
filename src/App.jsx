@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 
@@ -46,6 +45,7 @@ export default function App() {
   const [editingId, setEditingId] = useState(null);
 
   // VÝDAVKY
+
   const [selectedMonth, setSelectedMonth] = useState(
     now.getMonth() + 1
   );
@@ -68,8 +68,7 @@ export default function App() {
   // VÝPOČET ZÁKAZKY
 
   const purchase = parts.reduce(
-    (s, p) =>
-      s + Number(p.cost || 0) * Number(p.qty || 0),
+    (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0),
     0
   );
 
@@ -88,7 +87,6 @@ export default function App() {
   ) * 30;
 
   const total = sale + labor;
-
   const profit = total - purchase - Number(other || 0);
 
   // VÝDAVKY ZA VYBRANÝ MESIAC
@@ -103,32 +101,21 @@ export default function App() {
     0
   );
 
- // CELKOVÝ ZISK ZO VŠETKÝCH ZÁKAZIEK
+  // CELKOVÝ ZISK ZO VŠETKÝCH ZÁKAZIEK
 
-const totalJobsProfit = jobs.reduce(
-  (sum, job) => sum + Number(job.zisk || 0),
-  0
-);
-
-// SÚČET VŠETKÝCH VÝDAVKOV
-
-const totalExpenses = expenses.reduce(
-  (sum, expense) => sum + Number(expense.suma || 0),
-  0
-);
-
-// KONEČNÝ PREVÁDZKOVÝ ZISK
-
-const operatingProfit = totalJobsProfit - totalExpenses;
-  // VŠETKY VÝDAVKY
-
-  const totalExpenses = expenses.reduce(
-    (s, e) => s + Number(e.suma || 0),
+  const totalJobsProfit = jobs.reduce(
+    (sum, job) => sum + Number(job.zisk || 0),
     0
   );
 
-  // PREVÁDZKOVÝ ZISK
-  // Výsledok môže byť aj záporný.
+  // SÚČET VŠETKÝCH VÝDAVKOV
+
+  const totalExpenses = expenses.reduce(
+    (sum, expense) => sum + Number(expense.suma || 0),
+    0
+  );
+
+  // KONEČNÝ PREVÁDZKOVÝ ZISK
 
   const operatingProfit = totalJobsProfit - totalExpenses;
 
@@ -423,10 +410,7 @@ const operatingProfit = totalJobsProfit - totalExpenses;
       ostatne_naklady: Number(other || 0),
 
       celkova_cena: total,
-
-      // Zisk jednej zákazky pred mesačnými výdavkami
       zisk: profit,
-
       stav: status
     };
 
@@ -549,48 +533,7 @@ const operatingProfit = totalJobsProfit - totalExpenses;
         <Styles />
       </div>
     );
-  }
-
-  // ZAČIATOK VZHĽADU APLIKÁCIE
-
-  return (
-    <div className="app">
-      <header>
-        <div>
-          <h1>🔧 AUTOzóna Rožňava</h1>
-          <small>MANAGER</small>
-        </div>
-
-        <nav>
-          <button onClick={() => setPage("dashboard")}>
-            Prehľad
-          </button>
-
-          <button onClick={openNewJob}>
-            + Nová zákazka
-          </button>
-
-          <button onClick={() => setPage("jobs")}>
-            Zákazky
-          </button>
-
-          <button onClick={() => {
-            setError("");
-            setPage("expenses");
-          }}>
-            Výdavky
-          </button>
-
-          <button onClick={logout}>
-            Odhlásiť sa
-          </button>
-        </nav>
-      </header>
-
-      <main>
-        {error && <div className="error">{error}</div>}
-
-        {/* PREHĽAD */}
+  }        {/* PREHĽAD */}
 
         {page === "dashboard" && (
           <>
@@ -618,15 +561,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
                 ))
               )}
 
-              {card(
-                "Zisk zo zákaziek",
-                money(totalJobsProfit)
-              )}
-
-              {card(
-                "Všetky výdavky",
-                money(totalExpenses)
-              )}
+              {card("Zisk zo zákaziek", money(totalJobsProfit))}
+              {card("Všetky výdavky", money(totalExpenses))}
 
               {card(
                 "PREVÁDZKOVÝ ZISK PO VÝDAVKOCH",
@@ -755,106 +691,189 @@ const operatingProfit = totalJobsProfit - totalExpenses;
           </>
         )}
 
+        {/* NOVÁ ZÁKAZKA */}
+
         {page === "new" && (
           <form onSubmit={saveJob}>
-            <h2>{editingId !== null ? "✏️ Upraviť zákazku" : "Nová zákazka"}</h2>
+            <h2>
+              {editingId !== null
+                ? "✏️ Upraviť zákazku"
+                : "Nová zákazka"}
+            </h2>
 
-            <section>
+            {/* Tu pokračuje formulár zákazky */}
+                        <section>
               <h3>1. Zákazník a vozidlo</h3>
+
               <label>Meno zákazníka *</label>
-              <input required value={customer}
-                onChange={e => setCustomer(e.target.value)} />
+              <input
+                required
+                value={customer}
+                onChange={e => setCustomer(e.target.value)}
+              />
+
               <label>Telefón</label>
-              <input value={phone}
-                onChange={e => setPhone(e.target.value)} />
+              <input
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+              />
+
               <label>Značka a model *</label>
-              <input required value={car}
+              <input
+                required
+                value={car}
                 onChange={e => setCar(e.target.value)}
-                placeholder="Škoda Octavia" />
+                placeholder="Škoda Octavia"
+              />
+
               <label>ŠPZ *</label>
-              <input required value={plate}
-                onChange={e => setPlate(e.target.value)} />
+              <input
+                required
+                value={plate}
+                onChange={e => setPlate(e.target.value)}
+              />
             </section>
 
             <section>
               <h3>2. Porucha a oprava</h3>
-              <textarea value={fault}
-                onChange={e => setFault(e.target.value)} />
+              <textarea
+                value={fault}
+                onChange={e => setFault(e.target.value)}
+              />
             </section>
 
             <section>
               <h3>3. Náhradné diely</h3>
+
               {parts.map((p, i) => (
                 <div className="part" key={i}>
                   <label>Názov dielu</label>
-                  <input value={p.name}
-                    onChange={e => updatePart(i, "name", e.target.value)} />
+                  <input
+                    value={p.name}
+                    onChange={e =>
+                      updatePart(i, "name", e.target.value)
+                    }
+                  />
+
                   <div className="two">
                     <div>
                       <label>Nákupná cena (€)</label>
-                      <input type="number" min="0" step="0.01"
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
                         value={p.cost}
-                        onChange={e => updatePart(i, "cost", e.target.value)} />
+                        onChange={e =>
+                          updatePart(i, "cost", e.target.value)
+                        }
+                      />
                     </div>
+
                     <div>
                       <label>Počet kusov</label>
-                      <input type="number" min="1"
+                      <input
+                        type="number"
+                        min="1"
                         value={p.qty}
-                        onChange={e => updatePart(i, "qty", e.target.value)} />
+                        onChange={e =>
+                          updatePart(i, "qty", e.target.value)
+                        }
+                      />
                     </div>
                   </div>
+
                   <label>Marža</label>
-                  <select value={p.margin}
-                    onChange={e => updatePart(i, "margin", e.target.value)}>
-                    {[10, 20, 30, 40].map(v =>
+                  <select
+                    value={p.margin}
+                    onChange={e =>
+                      updatePart(i, "margin", e.target.value)
+                    }
+                  >
+                    {[10, 20, 30, 40].map(v => (
                       <option key={v} value={v}>{v}%</option>
-                    )}
+                    ))}
                   </select>
-                  <p>Predajná cena: <b>{money(
-                    Number(p.cost || 0) * Number(p.qty || 0) *
-                    (1 + Number(p.margin || 0) / 100)
-                  )}</b></p>
+
+                  <p>
+                    Predajná cena: <b>{money(
+                      Number(p.cost || 0) *
+                      Number(p.qty || 0) *
+                      (1 + Number(p.margin || 0) / 100)
+                    )}</b>
+                  </p>
+
                   {parts.length > 1 && (
-                    <button type="button" className="remove"
-                      onClick={() => setParts(old =>
-                        old.filter((_, k) => k !== i)
-                      )}>
+                    <button
+                      type="button"
+                      className="remove"
+                      onClick={() =>
+                        setParts(old =>
+                          old.filter((_, k) => k !== i)
+                        )
+                      }
+                    >
                       Odstrániť diel
                     </button>
                   )}
                 </div>
               ))}
-              <button type="button" className="secondary"
-                onClick={() => setParts(old => [...old, emptyPart()])}>
+
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  setParts(old => [...old, emptyPart()])
+                }
+              >
                 + Pridať ďalší diel
               </button>
             </section>
 
             <section>
               <h3>4. Odpracovaný čas</h3>
+
               <div className="two">
                 <div>
                   <label>Hodiny</label>
-                  <input type="number" min="0" value={hours}
-                    onChange={e => setHours(e.target.value)} />
+                  <input
+                    type="number"
+                    min="0"
+                    value={hours}
+                    onChange={e => setHours(e.target.value)}
+                  />
                 </div>
+
                 <div>
                   <label>Minúty</label>
-                  <input type="number" min="0" max="59" value={minutes}
-                    onChange={e => setMinutes(e.target.value)} />
+                  <input
+                    type="number"
+                    min="0"
+                    max="59"
+                    value={minutes}
+                    onChange={e => setMinutes(e.target.value)}
+                  />
                 </div>
               </div>
+
               <p>Hodinovka: <b>30 €/hod.</b></p>
+
               <label>Ostatné náklady (€)</label>
-              <input type="number" min="0" step="0.01"
+              <input
+                type="number"
+                min="0"
+                step="0.01"
                 value={other}
-                onChange={e => setOther(e.target.value)} />
+                onChange={e => setOther(e.target.value)}
+              />
             </section>
 
             <section>
               <h3>5. Stav zákazky</h3>
-              <select value={status}
-                onChange={e => setStatus(e.target.value)}>
+
+              <select
+                value={status}
+                onChange={e => setStatus(e.target.value)}
+              >
                 <option>Rozpracovaná</option>
                 <option>Dokončená</option>
                 <option>Zaplatená</option>
@@ -863,68 +882,110 @@ const operatingProfit = totalJobsProfit - totalExpenses;
 
             <section className="summary">
               <h3>Finančný výsledok</h3>
+
               <p>Nákup dielov <b>{money(purchase)}</b></p>
               <p>Predaj dielov <b>{money(sale)}</b></p>
               <p>Práca <b>{money(labor)}</b></p>
               <p>Ostatné náklady <b>{money(other)}</b></p>
+
               <hr />
+
               <p>Celková cena <b>{money(total)}</b></p>
               <h2>Prevádzkový zisk: {money(profit)}</h2>
             </section>
 
-            <button className="primary wide" type="submit" disabled={saving}>
-              {saving ? "Ukladám..." :
-                editingId !== null ? "💾 Uložiť zmeny zákazky" :
-                "Uložiť zákazku do cloudu"}
+            <button
+              className="primary wide"
+              type="submit"
+              disabled={saving}
+            >
+              {saving
+                ? "Ukladám..."
+                : editingId !== null
+                  ? "💾 Uložiť zmeny zákazky"
+                  : "Uložiť zákazku do cloudu"}
             </button>
 
             {editingId !== null && (
-              <button type="button" className="cancel wide"
-                onClick={cancelEdit} disabled={saving}>
+              <button
+                type="button"
+                className="cancel wide"
+                onClick={cancelEdit}
+                disabled={saving}
+              >
                 Zrušiť úpravu
               </button>
             )}
           </form>
         )}
 
-        {page === "jobs" && <>
-          <h2>Všetky zákazky</h2>
-          <input value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Hľadať zákazníka, auto alebo ŠPZ" />
+        {/* ZOZNAM ZÁKAZIEK */}
 
-          {filteredJobs.map(j => (
-            <div className="job" key={j.id}>
-              <b>{j.cislo} · {j.vozidlo}</b>
-              <span>{j.zakaznik} · {j.spz}</span>
-              <span>{j.stav} · {new Date(j.created_at).toLocaleDateString("sk-SK")}</span>
-              <strong>Cena: {money(j.celkova_cena)}</strong>
-              <strong>Zisk: {money(j.zisk)}</strong>
-              <button className="edit" onClick={() => editJob(j)}>
-                ✏️ Upraviť zákazku
-              </button>
-              <button type="button" className="delete"
-                onClick={() => deleteJob(j)}>
-                🗑️ Vymazať zákazku
-              </button>
-              <details>
-                <summary>Detail zákazky</summary>
-                <p>Telefón: {j.telefon}</p>
-                <p>Porucha: {j.porucha}</p>
-                <p>Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.</p>
-                {(j.diely || []).map((p, i) => (
-                  <p key={i}>
-                    {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
+        {page === "jobs" && (
+          <>
+            <h2>Všetky zákazky</h2>
+
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Hľadať zákazníka, auto alebo ŠPZ"
+            />
+
+            {filteredJobs.map(j => (
+              <div className="job" key={j.id}>
+                <b>{j.cislo} · {j.vozidlo}</b>
+                <span>{j.zakaznik} · {j.spz}</span>
+
+                <span>
+                  {j.stav} · {new Date(j.created_at).toLocaleDateString("sk-SK")}
+                </span>
+
+                <strong>Cena: {money(j.celkova_cena)}</strong>
+                <strong>Zisk: {money(j.zisk)}</strong>
+
+                <button
+                  className="edit"
+                  onClick={() => editJob(j)}
+                >
+                  ✏️ Upraviť zákazku
+                </button>
+
+                <button
+                  type="button"
+                  className="delete"
+                  onClick={() => deleteJob(j)}
+                >
+                  🗑️ Vymazať zákazku
+                </button>
+
+                <details>
+                  <summary>Detail zákazky</summary>
+
+                  <p>Telefón: {j.telefon}</p>
+                  <p>Porucha: {j.porucha}</p>
+
+                  <p>
+                    Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.
                   </p>
-                ))}
-              </details>
-            </div>
-          ))}
-          {!filteredJobs.length && <p>Žiadne zákazky sa nenašli.</p>}
-        </>}
+
+                  {(j.diely || []).map((p, i) => (
+                    <p key={i}>
+                      {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
+                    </p>
+                  ))}
+                </details>
+              </div>
+            ))}
+
+            {!filteredJobs.length && (
+              <p>Žiadne zákazky sa nenašli.</p>
+            )}
+          </>
+        )}
       </main>
 
       <footer>Autozona Manager · EUR · Bez DPH</footer>
+
       <Styles />
     </div>
   );
@@ -934,12 +995,14 @@ function Styles() {
   return (
     <style>{`
       * { box-sizing:border-box; }
+
       body {
         margin:0;
         background:#f1f4f7;
         color:#172b3b;
         font-family:Arial,sans-serif;
       }
+
       header {
         background:#172b3b;
         color:white;
@@ -950,9 +1013,12 @@ function Styles() {
         gap:15px;
         flex-wrap:wrap;
       }
+
       header h1 { margin:0; letter-spacing:2px; }
       header small { color:#b9c9d5; }
+
       nav { display:flex; flex-wrap:wrap; gap:7px; }
+
       button {
         cursor:pointer;
         border:0;
@@ -960,21 +1026,37 @@ function Styles() {
         padding:11px 15px;
         font-weight:600;
       }
-      button:disabled { opacity:.6; cursor:not-allowed; }
-      nav button { background:#294253; color:white; }
-      main { max-width:1050px; margin:auto; padding:25px 18px; }
+
+      button:disabled {
+        opacity:.6;
+        cursor:not-allowed;
+      }
+
+      nav button {
+        background:#294253;
+        color:white;
+      }
+
+      main {
+        max-width:1050px;
+        margin:auto;
+        padding:25px 18px;
+      }
+
       section {
         background:white;
         padding:20px;
         margin:17px 0;
         border-radius:10px;
       }
+
       label {
         display:block;
         font-size:13px;
         font-weight:600;
         margin:13px 0 6px;
       }
+
       input,textarea,select {
         width:100%;
         padding:12px;
@@ -983,18 +1065,22 @@ function Styles() {
         background:white;
         font-size:15px;
       }
+
       textarea { min-height:100px; }
+
       .two {
         display:grid;
         grid-template-columns:1fr 1fr;
         gap:14px;
       }
+
       .stats {
         display:grid;
         grid-template-columns:repeat(3,1fr);
         gap:13px;
         margin:20px 0;
       }
+
       .stat {
         background:white;
         padding:18px;
@@ -1003,27 +1089,50 @@ function Styles() {
         flex-direction:column;
         gap:10px;
       }
+
       .stat small { color:#687986; }
       .stat strong { font-size:20px; }
+
       .primary {
         background:#e2a43c;
         color:#172b3b;
         margin:8px 0;
       }
-      .secondary { background:#e8eef2; color:#172b3b; }
-      .wide { width:100%; padding:15px; font-size:16px; }
-      .remove { background:#fce8e8; color:#a32b2b; }
-      .edit { background:#e5edf5; color:#174b70; margin-top:7px; }
+
+      .secondary {
+        background:#e8eef2;
+        color:#172b3b;
+      }
+
+      .wide {
+        width:100%;
+        padding:15px;
+        font-size:16px;
+      }
+
+      .remove {
+        background:#fce8e8;
+        color:#a32b2b;
+      }
+
+      .edit {
+        background:#e5edf5;
+        color:#174b70;
+        margin-top:7px;
+      }
+
       .delete {
         background:#fce8e8;
         color:#b42323;
         margin-top:7px;
       }
+
       .cancel {
         background:#e8eef2;
         color:#172b3b;
         margin:8px 0;
       }
+
       .part,.job {
         background:white;
         border:1px solid #e1e7eb;
@@ -1031,23 +1140,29 @@ function Styles() {
         margin:12px 0;
         border-radius:9px;
       }
+
       .job {
         display:flex;
         flex-direction:column;
         gap:8px;
       }
+
       .job-actions {
         display:flex;
         gap:8px;
         flex-wrap:wrap;
       }
+
       .summary { background:#e9f0f4; }
+
       .summary p {
         display:flex;
         justify-content:space-between;
         gap:10px;
       }
+
       .summary h2 { color:#176746; }
+
       .expense-total {
         background:#172b3b;
         color:white;
@@ -1058,11 +1173,14 @@ function Styles() {
         flex-direction:column;
         gap:10px;
       }
+
       .expense-total small { color:#c6d4df; }
+
       .expense-total strong {
         font-size:28px;
         color:#e2a43c;
       }
+
       .error {
         background:#fee9e9;
         color:#a12222;
@@ -1071,12 +1189,14 @@ function Styles() {
         margin:12px 0;
         overflow-wrap:anywhere;
       }
+
       footer {
         text-align:center;
         padding:20px;
         color:#75838d;
         font-size:13px;
       }
+
       .login {
         min-height:100vh;
         display:grid;
@@ -1084,6 +1204,7 @@ function Styles() {
         padding:20px;
         background:#172b3b;
       }
+
       .login-box {
         background:white;
         width:100%;
@@ -1093,28 +1214,47 @@ function Styles() {
         display:flex;
         flex-direction:column;
       }
-      .login-box h1,.login-box>p { text-align:center; }
-      .login-box>p,.login-box>small { color:#71808b; }
+
+      .login-box h1,.login-box>p {
+        text-align:center;
+      }
+
+      .login-box>p,.login-box>small {
+        color:#71808b;
+      }
+
       .login-box>small {
         text-align:center;
         margin-top:20px;
       }
+
       .center {
         min-height:100vh;
         display:grid;
         place-items:center;
       }
+
       @media(max-width:700px) {
         header { align-items:flex-start; }
+
         nav { width:100%; }
+
         nav button {
           flex:1;
           font-size:12px;
           padding:10px 5px;
         }
-        .stats { grid-template-columns:repeat(2,1fr); }
+
+        .stats {
+          grid-template-columns:repeat(2,1fr);
+        }
+
         .stat strong { font-size:16px; }
-        .two { grid-template-columns:1fr; gap:0; }
+
+        .two {
+          grid-template-columns:1fr;
+          gap:0;
+        }
       }
     `}</style>
   );
