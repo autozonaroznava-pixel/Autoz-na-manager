@@ -471,9 +471,14 @@ export default function App() {
               (s, j) => s + Number(j.predaj_diely || 0) -
                 Number(j.nakup_diely || 0), 0
             )))}
-            {card("Prevádzkový zisk", money(jobs.reduce(
-              (s, j) => s + Number(j.zisk || 0), 0
-            )))}
+            {card("Prevádzkový zisk po výdavkoch", money(
+  jobs.reduce(
+    (s, j) => s + Number(j.zisk || 0), 0
+  ) -
+  expenses.reduce(
+    (s, e) => s + Number(e.suma || 0), 0
+  )
+))}
             {card("Výdavky tento mesiac", money(
               expenses.filter(e =>
                 Number(e.mesiac) === now.getMonth() + 1 &&
