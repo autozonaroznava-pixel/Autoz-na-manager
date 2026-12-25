@@ -38,7 +38,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
 
-  // Mesačné výdavky
+  // VÝDAVKY
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [expenseName, setExpenseName] = useState("");
@@ -46,12 +46,19 @@ export default function App() {
   const [expenseEditingId, setExpenseEditingId] = useState(null);
   const [expenseSaving, setExpenseSaving] = useState(false);
 
+  const months = [
+    "Január", "Február", "Marec", "Apríl",
+    "Máj", "Jún", "Júl", "August",
+    "September", "Október", "November", "December"
+  ];
+
   const purchase = parts.reduce(
     (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0), 0
   );
 
   const sale = parts.reduce(
-    (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0) *
+    (s, p) => s + Number(p.cost || 0) *
+      Number(p.qty || 0) *
       (1 + Number(p.margin || 0) / 100), 0
   );
 
@@ -70,12 +77,6 @@ export default function App() {
   const monthlyExpenseTotal = monthExpenses.reduce(
     (s, e) => s + Number(e.suma || 0), 0
   );
-
-  const months = [
-    "Január", "Február", "Marec", "Apríl",
-    "Máj", "Jún", "Júl", "August",
-    "September", "Október", "November", "December"
-  ];
 
   useEffect(() => {
     let active = true;
@@ -140,6 +141,12 @@ export default function App() {
     setExpenses(data || []);
   }
 
+  function resetExpenseForm() {
+    setExpenseName("");
+    setExpenseAmount("");
+    setExpenseEditingId(null);
+  }
+
   async function saveExpense(e) {
     e.preventDefault();
 
@@ -184,18 +191,13 @@ export default function App() {
     await loadExpenses();
   }
 
-  function resetExpenseForm() {
-    setExpenseName("");
-    setExpenseAmount("");
-    setExpenseEditingId(null);
-  }
-
   function editExpense(e) {
     setExpenseEditingId(e.id);
     setExpenseName(e.nazov);
     setExpenseAmount(String(e.suma));
     setSelectedMonth(Number(e.mesiac));
     setSelectedYear(Number(e.rok));
+    setPage("expenses");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -446,7 +448,10 @@ export default function App() {
           <button onClick={() => setPage("dashboard")}>Prehľad</button>
           <button onClick={openNewJob}>+ Nová zákazka</button>
           <button onClick={() => setPage("jobs")}>Zákazky</button>
-          <button onClick={() => setPage("expenses")}>Výdavky</button>
+          <button onClick={() => {
+            setError("");
+            setPage("expenses");
+          }}>Výdavky</button>
           <button onClick={logout}>Odhlásiť sa</button>
         </nav>
       </header>
@@ -470,12 +475,10 @@ export default function App() {
               (s, j) => s + Number(j.zisk || 0), 0
             )))}
             {card("Výdavky tento mesiac", money(
-              expenses
-                .filter(e =>
-                  Number(e.mesiac) === now.getMonth() + 1 &&
-                  Number(e.rok) === now.getFullYear()
-                )
-                .reduce((s, e) => s + Number(e.suma || 0), 0)
+              expenses.filter(e =>
+                Number(e.mesiac) === now.getMonth() + 1 &&
+                Number(e.rok) === now.getFullYear()
+              ).reduce((s, e) => s + Number(e.suma || 0), 0)
             ))}
           </div>
 
@@ -512,7 +515,7 @@ export default function App() {
         </>}
 
         {page === "expenses" && <>
-          <h2>Mesačné plánované výdavky</h2>
+          <h2>💶 Mesačné výdavky</h2>
 
           <section>
             <h3>Vybraný mesiac</h3>
@@ -604,32 +607,20 @@ export default function App() {
 
         {page === "new" && (
           <form onSubmit={saveJob}>
-            <h2>
-              {editingId !== null ? "✏️ Upraviť zákazku" : "Nová zákazka"}
-            </h2>
-
-            {editingId !== null && (
-              <div className="edit-info">
-                Upravuješ existujúcu zákazku. Zmeny sa uložia do pôvodného záznamu.
-              </div>
-            )}
+            <h2>{editingId !== null ? "✏️ Upraviť zákazku" : "Nová zákazka"}</h2>
 
             <section>
               <h3>1. Zákazník a vozidlo</h3>
-
               <label>Meno zákazníka *</label>
               <input required value={customer}
                 onChange={e => setCustomer(e.target.value)} />
-
               <label>Telefón</label>
               <input value={phone}
                 onChange={e => setPhone(e.target.value)} />
-
               <label>Značka a model *</label>
               <input required value={car}
                 onChange={e => setCar(e.target.value)}
                 placeholder="Škoda Octavia" />
-
               <label>ŠPZ *</label>
               <input required value={plate}
                 onChange={e => setPlate(e.target.value)} />
@@ -643,13 +634,11 @@ export default function App() {
 
             <section>
               <h3>3. Náhradné diely</h3>
-
               {parts.map((p, i) => (
                 <div className="part" key={i}>
                   <label>Názov dielu</label>
                   <input value={p.name}
                     onChange={e => updatePart(i, "name", e.target.value)} />
-
                   <div className="two">
                     <div>
                       <label>Nákupná cena (€)</label>
@@ -657,7 +646,6 @@ export default function App() {
                         value={p.cost}
                         onChange={e => updatePart(i, "cost", e.target.value)} />
                     </div>
-
                     <div>
                       <label>Počet kusov</label>
                       <input type="number" min="1"
@@ -665,7 +653,6 @@ export default function App() {
                         onChange={e => updatePart(i, "qty", e.target.value)} />
                     </div>
                   </div>
-
                   <label>Marža</label>
                   <select value={p.margin}
                     onChange={e => updatePart(i, "margin", e.target.value)}>
@@ -673,14 +660,10 @@ export default function App() {
                       <option key={v} value={v}>{v}%</option>
                     )}
                   </select>
-
-                  <p>
-                    Predajná cena: <b>{money(
-                      Number(p.cost || 0) * Number(p.qty || 0) *
-                      (1 + Number(p.margin || 0) / 100)
-                    )}</b>
-                  </p>
-
+                  <p>Predajná cena: <b>{money(
+                    Number(p.cost || 0) * Number(p.qty || 0) *
+                    (1 + Number(p.margin || 0) / 100)
+                  )}</b></p>
                   {parts.length > 1 && (
                     <button type="button" className="remove"
                       onClick={() => setParts(old =>
@@ -691,7 +674,6 @@ export default function App() {
                   )}
                 </div>
               ))}
-
               <button type="button" className="secondary"
                 onClick={() => setParts(old => [...old, emptyPart()])}>
                 + Pridať ďalší diel
@@ -700,23 +682,19 @@ export default function App() {
 
             <section>
               <h3>4. Odpracovaný čas</h3>
-
               <div className="two">
                 <div>
                   <label>Hodiny</label>
                   <input type="number" min="0" value={hours}
                     onChange={e => setHours(e.target.value)} />
                 </div>
-
                 <div>
                   <label>Minúty</label>
                   <input type="number" min="0" max="59" value={minutes}
                     onChange={e => setMinutes(e.target.value)} />
                 </div>
               </div>
-
               <p>Hodinovka: <b>30 €/hod.</b></p>
-
               <label>Ostatné náklady (€)</label>
               <input type="number" min="0" step="0.01"
                 value={other}
@@ -742,13 +720,12 @@ export default function App() {
               <hr />
               <p>Celková cena <b>{money(total)}</b></p>
               <h2>Prevádzkový zisk: {money(profit)}</h2>
-              <small>Zisk pred daňami a neuvedenými režijnými nákladmi.</small>
             </section>
 
             <button className="primary wide" type="submit" disabled={saving}>
               {saving ? "Ukladám..." :
                 editingId !== null ? "💾 Uložiť zmeny zákazky" :
-                  "Uložiť zákazku do cloudu"}
+                "Uložiť zákazku do cloudu"}
             </button>
 
             {editingId !== null && (
@@ -762,7 +739,6 @@ export default function App() {
 
         {page === "jobs" && <>
           <h2>Všetky zákazky</h2>
-
           <input value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Hľadať zákazníka, auto alebo ŠPZ" />
@@ -774,30 +750,18 @@ export default function App() {
               <span>{j.stav} · {new Date(j.created_at).toLocaleDateString("sk-SK")}</span>
               <strong>Cena: {money(j.celkova_cena)}</strong>
               <strong>Zisk: {money(j.zisk)}</strong>
-
               <button className="edit" onClick={() => editJob(j)}>
                 ✏️ Upraviť zákazku
               </button>
-
               <button type="button" className="delete"
                 onClick={() => deleteJob(j)}>
                 🗑️ Vymazať zákazku
               </button>
-
               <details>
                 <summary>Detail zákazky</summary>
-
-                <button type="button" className="edit"
-                  onClick={() => editJob(j)}>
-                  ✏️ Upraviť túto zákazku
-                </button>
-
                 <p>Telefón: {j.telefon}</p>
                 <p>Porucha: {j.porucha}</p>
-                <p>
-                  Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.
-                </p>
-
+                <p>Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.</p>
                 {(j.diely || []).map((p, i) => (
                   <p key={i}>
                     {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
@@ -806,7 +770,6 @@ export default function App() {
               </details>
             </div>
           ))}
-
           {!filteredJobs.length && <p>Žiadne zákazky sa nenašli.</p>}
         </>}
       </main>
@@ -957,13 +920,6 @@ function Styles() {
         border-radius:7px;
         margin:12px 0;
         overflow-wrap:anywhere;
-      }
-      .edit-info {
-        background:#e5edf5;
-        color:#174b70;
-        padding:15px;
-        border-radius:8px;
-        margin:15px 0;
       }
       footer {
         text-align:center;
