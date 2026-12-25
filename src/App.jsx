@@ -474,14 +474,41 @@ const operatingProfit = totalJobsProfit - totalExpenses;
           <h2>Prehľad servisu</h2>
 
           <div className="stats">
-            {card("Počet zákaziek", jobs.length)}
-            {card("Tržby", money(jobs.reduce(
-              (s, j) => s + Number(j.celkova_cena || 0), 0
-            )))}
-            {card("Zisk z dielov", money(jobs.reduce(
-              (s, j) => s + Number(j.predaj_diely || 0) -
-                Number(j.nakup_diely || 0), 0
-            )))}
+  {card("Počet zákaziek", jobs.length)}
+
+  {card("Tržby", money(jobs.reduce(
+    (s, j) => s + Number(j.celkova_cena || 0), 0
+  )))}
+
+  {card("Zisk z dielov", money(jobs.reduce(
+    (s, j) => s + Number(j.predaj_diely || 0) -
+      Number(j.nakup_diely || 0), 0
+  )))}
+
+  {card(
+    "Zisk zo zákaziek",
+    money(totalJobsProfit)
+  )}
+
+  {card(
+    "Všetky výdavky",
+    money(totalExpenses)
+  )}
+
+  {card(
+    "PREVÁDZKOVÝ ZISK PO VÝDAVKOCH",
+    money(operatingProfit)
+  )}
+
+  {card("Výdavky tento mesiac", money(
+    expenses
+      .filter(e =>
+        Number(e.mesiac) === now.getMonth() + 1 &&
+        Number(e.rok) === now.getFullYear()
+      )
+      .reduce((s, e) => s + Number(e.suma || 0), 0)
+  ))}
+</div>
             {card("Prevádzkový zisk po výdavkoch", money(operatingProfit))}
 
     (s, j) => s + Number(j.zisk || 0), 0
