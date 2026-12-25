@@ -11,11 +11,14 @@ const emptyPart = () => ({
   name: "", cost: "", qty: 1, margin: 20
 });
 
+const now = new Date();
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [jobs, setJobs] = useState([]);
+  const [expenses, setExpenses] = useState([]);
   const [page, setPage] = useState("dashboard");
   const [error, setError] = useState("");
 
@@ -35,6 +38,14 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  // Mesačné výdavky
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [expenseName, setExpenseName] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseEditingId, setExpenseEditingId] = useState(null);
+  const [expenseSaving, setExpenseSaving] = useState(false);
+
   const purchase = parts.reduce(
     (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0), 0
   );
@@ -50,6 +61,21 @@ export default function App() {
 
   const total = sale + labor;
   const profit = total - purchase - Number(other || 0);
+
+  const monthExpenses = expenses.filter(e =>
+    Number(e.mesiac) === Number(selectedMonth) &&
+    Number(e.rok) === Number(selectedYear)
+  );
+
+  const monthlyExpenseTotal = monthExpenses.reduce(
+    (s, e) => s + Number(e.suma || 0), 0
+  );
+
+  const months = [
+    "Január", "Február", "Marec", "Apríl",
+    "Máj", "Jún", "Júl", "August",
+    "September", "Október", "November", "December"
+  ];
 
   useEffect(() => {
     let active = true;
@@ -77,8 +103,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (session?.user?.id) loadJobs();
-    else setJobs([]);
+    if (session?.user?.id) {
+      loadJobs();
+      loadExpenses();
+    } else {
+      setJobs([]);
+      setExpenses([]);
+    }
   }, [session?.user?.id]);
 
   async function loadJobs() {
@@ -88,11 +119,103 @@ export default function App() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      setError("Chyba načítania: " + error.message);
+      setError("Chyba načítania zákaziek: " + error.message);
       return;
     }
 
     setJobs(data || []);
+  }
+
+  async function loadExpenses() {
+    const { data, error } = await supabase
+      .from("vydavky")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setError("Chyba načítania výdavkov: " + error.message);
+      return;
+    }
+
+    setExpenses(data || []);
+  }
+
+  async function saveExpense(e) {
+    e.preventDefault();
+
+    if (!expenseName.trim() || Number(expenseAmount) <= 0) {
+      setError("Vyplň názov výdavku a platnú sumu.");
+      return;
+    }
+
+    setExpenseSaving(true);
+    setError("");
+
+    const record = {
+      nazov: expenseName.trim(),
+      suma: Number(expenseAmount),
+      mesiac: Number(selectedMonth),
+      rok: Number(selectedYear),
+      user_id: session.user.id
+    };
+
+    let result;
+
+    if (expenseEditingId !== null) {
+      result = await supabase
+        .from("vydavky")
+        .update(record)
+        .eq("id", expenseEditingId)
+        .eq("user_id", session.user.id);
+    } else {
+      result = await supabase
+        .from("vydavky")
+        .insert(record);
+    }
+
+    setExpenseSaving(false);
+
+    if (result.error) {
+      setError("Uloženie výdavku zlyhalo: " + result.error.message);
+      return;
+    }
+
+    resetExpenseForm();
+    await loadExpenses();
+  }
+
+  function resetExpenseForm() {
+    setExpenseName("");
+    setExpenseAmount("");
+    setExpenseEditingId(null);
+  }
+
+  function editExpense(e) {
+    setExpenseEditingId(e.id);
+    setExpenseName(e.nazov);
+    setExpenseAmount(String(e.suma));
+    setSelectedMonth(Number(e.mesiac));
+    setSelectedYear(Number(e.rok));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function deleteExpense(e) {
+    if (!window.confirm(`Naozaj chceš vymazať výdavok ${e.nazov}?`)) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from("vydavky")
+      .delete()
+      .eq("id", e.id)
+      .eq("user_id", session.user.id);
+
+    if (error) {
+      setError("Vymazanie výdavku zlyhalo: " + error.message);
+      return;
+    }
+
+    await loadExpenses();
   }
 
   async function login(e) {
@@ -247,26 +370,28 @@ export default function App() {
     setError("");
     setPage("jobs");
   }
-async function deleteJob(j) {
-  const confirmDelete = window.confirm(
-    `Naozaj chceš vymazať zákazku ${j.cislo}?`
-  );
 
-  if (!confirmDelete) return;
+  async function deleteJob(j) {
+    const confirmDelete = window.confirm(
+      `Naozaj chceš vymazať zákazku ${j.cislo}?`
+    );
 
-  const { error } = await supabase
-    .from("zakazky")
-    .delete()
-    .eq("id", j.id)
-    .eq("user_id", session.user.id);
+    if (!confirmDelete) return;
 
-  if (error) {
-    setError("Vymazanie zlyhalo: " + error.message);
-    return;
+    const { error } = await supabase
+      .from("zakazky")
+      .delete()
+      .eq("id", j.id)
+      .eq("user_id", session.user.id);
+
+    if (error) {
+      setError("Vymazanie zlyhalo: " + error.message);
+      return;
+    }
+
+    await loadJobs();
   }
 
-  await loadJobs();
-}
   const card = (label, value) => (
     <div className="stat">
       <small>{label}</small>
@@ -284,8 +409,8 @@ async function deleteJob(j) {
   if (!session) return (
     <div className="login">
       <form className="login-box" onSubmit={login}>
-        <h1>🔧 AUTOZONA</h1>
-        <p>ROŽŇAVA · MANAGER</p>
+        <h1>🔧 AUTOzóna Rožňava</h1>
+        <p>MANAGER</p>
         <h2>Prihlásenie</h2>
 
         <label>E-mail</label>
@@ -303,7 +428,7 @@ async function deleteJob(j) {
         <button className="primary wide" type="submit">
           Prihlásiť sa
         </button>
-        <small>AUTOzóna Manager</small>
+        <small>Autozona Manager</small>
       </form>
       <Styles />
     </div>
@@ -314,13 +439,14 @@ async function deleteJob(j) {
       <header>
         <div>
           <h1>🔧 AUTOzóna Rožňava</h1>
-          <small></small>
+          <small>MANAGER</small>
         </div>
 
         <nav>
           <button onClick={() => setPage("dashboard")}>Prehľad</button>
           <button onClick={openNewJob}>+ Nová zákazka</button>
           <button onClick={() => setPage("jobs")}>Zákazky</button>
+          <button onClick={() => setPage("expenses")}>Výdavky</button>
           <button onClick={logout}>Odhlásiť sa</button>
         </nav>
       </header>
@@ -343,10 +469,23 @@ async function deleteJob(j) {
             {card("Prevádzkový zisk", money(jobs.reduce(
               (s, j) => s + Number(j.zisk || 0), 0
             )))}
+            {card("Výdavky tento mesiac", money(
+              expenses
+                .filter(e =>
+                  Number(e.mesiac) === now.getMonth() + 1 &&
+                  Number(e.rok) === now.getFullYear()
+                )
+                .reduce((s, e) => s + Number(e.suma || 0), 0)
+            ))}
           </div>
 
           <button className="primary" onClick={openNewJob}>
             + Vytvoriť zákazku
+          </button>
+
+          <button className="secondary"
+            onClick={() => setPage("expenses")}>
+            + Spravovať mesačné výdavky
           </button>
 
           <h3>Posledné zákazky</h3>
@@ -357,29 +496,112 @@ async function deleteJob(j) {
               <span>{j.zakaznik} · {j.spz}</span>
               <strong>{money(j.zisk)} zisk</strong>
               <div className="job-actions">
-  <button
-    type="button"
-    className="edit"
-    onClick={() => editJob(j)}
-  >
-    ✏️ Upraviť zákazku
-  </button>
-
-  <button
-    type="button"
-    className="delete"
-    onClick={() => deleteJob(j)}
-  >
-    🗑️ Vymazať zákazku
-  </button>
-</div>
+                <button type="button" className="edit"
+                  onClick={() => editJob(j)}>
+                  ✏️ Upraviť zákazku
+                </button>
+                <button type="button" className="delete"
+                  onClick={() => deleteJob(j)}>
+                  🗑️ Vymazať zákazku
+                </button>
+              </div>
             </div>
           ))}
 
           {!jobs.length && <p>Zatiaľ nemáš žiadne zákazky.</p>}
         </>}
 
-        
+        {page === "expenses" && <>
+          <h2>Mesačné plánované výdavky</h2>
+
+          <section>
+            <h3>Vybraný mesiac</h3>
+
+            <div className="two">
+              <div>
+                <label>Mesiac</label>
+                <select value={selectedMonth}
+                  onChange={e => setSelectedMonth(Number(e.target.value))}>
+                  {months.map((m, i) => (
+                    <option key={i} value={i + 1}>{m}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label>Rok</label>
+                <select value={selectedYear}
+                  onChange={e => setSelectedYear(Number(e.target.value))}>
+                  {[now.getFullYear() - 1, now.getFullYear(),
+                    now.getFullYear() + 1, now.getFullYear() + 2].map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="expense-total">
+              <small>Celkové výdavky – {months[selectedMonth - 1]} {selectedYear}</small>
+              <strong>{money(monthlyExpenseTotal)}</strong>
+            </div>
+          </section>
+
+          <section>
+            <h3>{expenseEditingId !== null ? "Upraviť výdavok" : "Pridať nový výdavok"}</h3>
+
+            <form onSubmit={saveExpense}>
+              <label>Názov výdavku</label>
+              <input required value={expenseName}
+                onChange={e => setExpenseName(e.target.value)}
+                placeholder="Napr. Nájom, elektrina, voda..." />
+
+              <label>Suma (€)</label>
+              <input required type="number" min="0.01" step="0.01"
+                value={expenseAmount}
+                onChange={e => setExpenseAmount(e.target.value)}
+                placeholder="360" />
+
+              <button className="primary wide" type="submit"
+                disabled={expenseSaving}>
+                {expenseSaving ? "Ukladám..." :
+                  expenseEditingId !== null ? "Uložiť zmeny" : "+ Pridať výdavok"}
+              </button>
+
+              {expenseEditingId !== null && (
+                <button type="button" className="cancel wide"
+                  onClick={resetExpenseForm}>
+                  Zrušiť úpravu
+                </button>
+              )}
+            </form>
+          </section>
+
+          <h3>Výdavky za {months[selectedMonth - 1]} {selectedYear}</h3>
+
+          {monthExpenses.map(e => (
+            <div className="job" key={e.id}>
+              <b>{e.nazov}</b>
+              <strong>{money(e.suma)}</strong>
+
+              <div className="job-actions">
+                <button className="edit" type="button"
+                  onClick={() => editExpense(e)}>
+                  ✏️ Upraviť
+                </button>
+
+                <button className="delete" type="button"
+                  onClick={() => deleteExpense(e)}>
+                  🗑️ Vymazať
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {!monthExpenses.length && (
+            <p>Na tento mesiac zatiaľ nemáš pridané žiadne výdavky.</p>
+          )}
+        </>}
+
         {page === "new" && (
           <form onSubmit={saveJob}>
             <h2>
@@ -556,36 +778,32 @@ async function deleteJob(j) {
               <button className="edit" onClick={() => editJob(j)}>
                 ✏️ Upraviť zákazku
               </button>
-<button
-  type="button"
-  className="delete"
-  onClick={() => deleteJob(j)}
->
-  🗑️ Vymazať zákazku
-</button>
-             <details>
-  <summary>Detail zákazky</summary>
 
-  <button
-    type="button"
-    className="edit"
-    onClick={() => editJob(j)}
-  >
-    ✏️ Upraviť túto zákazku
-  </button>
+              <button type="button" className="delete"
+                onClick={() => deleteJob(j)}>
+                🗑️ Vymazať zákazku
+              </button>
 
-  <p>Telefón: {j.telefon}</p>
-  <p>Porucha: {j.porucha}</p>
-  <p>
-    Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.
-  </p>
+              <details>
+                <summary>Detail zákazky</summary>
 
-  {(j.diely || []).map((p, i) => (
-    <p key={i}>
-      {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
-    </p>
-  ))}
-</details>
+                <button type="button" className="edit"
+                  onClick={() => editJob(j)}>
+                  ✏️ Upraviť túto zákazku
+                </button>
+
+                <p>Telefón: {j.telefon}</p>
+                <p>Porucha: {j.porucha}</p>
+                <p>
+                  Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.
+                </p>
+
+                {(j.diely || []).map((p, i) => (
+                  <p key={i}>
+                    {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
+                  </p>
+                ))}
+              </details>
             </div>
           ))}
 
@@ -593,7 +811,7 @@ async function deleteJob(j) {
         </>}
       </main>
 
-      <footer>Autozona Manager </footer>
+      <footer>Autozona Manager · EUR · Bez DPH</footer>
       <Styles />
     </div>
   );
@@ -603,53 +821,191 @@ function Styles() {
   return (
     <style>{`
       * { box-sizing:border-box; }
-      body { margin:0; background:#f1f4f7; color:#172b3b; font-family:Arial,sans-serif; }
-      header { background:#172b3b; color:white; padding:20px; display:flex; justify-content:space-between; align-items:center; gap:15px; flex-wrap:wrap; }
+      body {
+        margin:0;
+        background:#f1f4f7;
+        color:#172b3b;
+        font-family:Arial,sans-serif;
+      }
+      header {
+        background:#172b3b;
+        color:white;
+        padding:20px;
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:15px;
+        flex-wrap:wrap;
+      }
       header h1 { margin:0; letter-spacing:2px; }
       header small { color:#b9c9d5; }
       nav { display:flex; flex-wrap:wrap; gap:7px; }
-      button { cursor:pointer; border:0; border-radius:7px; padding:11px 15px; font-weight:600; }
+      button {
+        cursor:pointer;
+        border:0;
+        border-radius:7px;
+        padding:11px 15px;
+        font-weight:600;
+      }
       button:disabled { opacity:.6; cursor:not-allowed; }
       nav button { background:#294253; color:white; }
       main { max-width:1050px; margin:auto; padding:25px 18px; }
-      section { background:white; padding:20px; margin:17px 0; border-radius:10px; }
-      label { display:block; font-size:13px; font-weight:600; margin:13px 0 6px; }
-      input,textarea,select { width:100%; padding:12px; border:1px solid #ccd5dc; border-radius:7px; background:white; font-size:15px; }
+      section {
+        background:white;
+        padding:20px;
+        margin:17px 0;
+        border-radius:10px;
+      }
+      label {
+        display:block;
+        font-size:13px;
+        font-weight:600;
+        margin:13px 0 6px;
+      }
+      input,textarea,select {
+        width:100%;
+        padding:12px;
+        border:1px solid #ccd5dc;
+        border-radius:7px;
+        background:white;
+        font-size:15px;
+      }
       textarea { min-height:100px; }
-      .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-      .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:13px; margin:20px 0; }
-      .stat { background:white; padding:18px; border-radius:9px; display:flex; flex-direction:column; gap:10px; }
+      .two {
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:14px;
+      }
+      .stats {
+        display:grid;
+        grid-template-columns:repeat(3,1fr);
+        gap:13px;
+        margin:20px 0;
+      }
+      .stat {
+        background:white;
+        padding:18px;
+        border-radius:9px;
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+      }
       .stat small { color:#687986; }
       .stat strong { font-size:20px; }
-      .primary { background:#e2a43c; color:#172b3b; margin:8px 0; }
+      .primary {
+        background:#e2a43c;
+        color:#172b3b;
+        margin:8px 0;
+      }
       .secondary { background:#e8eef2; color:#172b3b; }
       .wide { width:100%; padding:15px; font-size:16px; }
       .remove { background:#fce8e8; color:#a32b2b; }
       .edit { background:#e5edf5; color:#174b70; margin-top:7px; }
       .delete {
-  background:#fce8e8;
-  color:#b42323;
-  margin-top:7px;
-}
-      .cancel { background:#e8eef2; color:#172b3b; margin:8px 0; }
-      .part,.job { background:white; border:1px solid #e1e7eb; padding:15px; margin:12px 0; border-radius:9px; }
-      .job { display:flex; flex-direction:column; gap:8px; }
+        background:#fce8e8;
+        color:#b42323;
+        margin-top:7px;
+      }
+      .cancel {
+        background:#e8eef2;
+        color:#172b3b;
+        margin:8px 0;
+      }
+      .part,.job {
+        background:white;
+        border:1px solid #e1e7eb;
+        padding:15px;
+        margin:12px 0;
+        border-radius:9px;
+      }
+      .job {
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+      }
+      .job-actions {
+        display:flex;
+        gap:8px;
+        flex-wrap:wrap;
+      }
       .summary { background:#e9f0f4; }
-      .summary p { display:flex; justify-content:space-between; gap:10px; }
+      .summary p {
+        display:flex;
+        justify-content:space-between;
+        gap:10px;
+      }
       .summary h2 { color:#176746; }
-      .error { background:#fee9e9; color:#a12222; padding:12px; border-radius:7px; margin:12px 0; overflow-wrap:anywhere; }
-      .edit-info { background:#e5edf5; color:#174b70; padding:15px; border-radius:8px; margin:15px 0; }
-      footer { text-align:center; padding:20px; color:#75838d; font-size:13px; }
-      .login { min-height:100vh; display:grid; place-items:center; padding:20px; background:#172b3b; }
-      .login-box { background:white; width:100%; max-width:400px; padding:30px; border-radius:14px; display:flex; flex-direction:column; }
+      .expense-total {
+        background:#172b3b;
+        color:white;
+        border-radius:9px;
+        padding:20px;
+        margin-top:20px;
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+      }
+      .expense-total small { color:#c6d4df; }
+      .expense-total strong {
+        font-size:28px;
+        color:#e2a43c;
+      }
+      .error {
+        background:#fee9e9;
+        color:#a12222;
+        padding:12px;
+        border-radius:7px;
+        margin:12px 0;
+        overflow-wrap:anywhere;
+      }
+      .edit-info {
+        background:#e5edf5;
+        color:#174b70;
+        padding:15px;
+        border-radius:8px;
+        margin:15px 0;
+      }
+      footer {
+        text-align:center;
+        padding:20px;
+        color:#75838d;
+        font-size:13px;
+      }
+      .login {
+        min-height:100vh;
+        display:grid;
+        place-items:center;
+        padding:20px;
+        background:#172b3b;
+      }
+      .login-box {
+        background:white;
+        width:100%;
+        max-width:400px;
+        padding:30px;
+        border-radius:14px;
+        display:flex;
+        flex-direction:column;
+      }
       .login-box h1,.login-box>p { text-align:center; }
       .login-box>p,.login-box>small { color:#71808b; }
-      .login-box>small { text-align:center; margin-top:20px; }
-      .center { min-height:100vh; display:grid; place-items:center; }
+      .login-box>small {
+        text-align:center;
+        margin-top:20px;
+      }
+      .center {
+        min-height:100vh;
+        display:grid;
+        place-items:center;
+      }
       @media(max-width:700px) {
         header { align-items:flex-start; }
         nav { width:100%; }
-        nav button { flex:1; font-size:12px; padding:10px 5px; }
+        nav button {
+          flex:1;
+          font-size:12px;
+          padding:10px 5px;
+        }
         .stats { grid-template-columns:repeat(2,1fr); }
         .stat strong { font-size:16px; }
         .two { grid-template-columns:1fr; gap:0; }
