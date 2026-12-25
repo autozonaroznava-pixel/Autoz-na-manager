@@ -33,13 +33,14 @@ export default function App() {
   const [other, setOther] = useState("0");
   const [status, setStatus] = useState("Rozpracovaná");
   const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState(null);
 
   const purchase = parts.reduce(
-    (s,p) => s + Number(p.cost || 0) * Number(p.qty || 0), 0
+    (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0), 0
   );
 
   const sale = parts.reduce(
-    (s,p) => s + Number(p.cost || 0) * Number(p.qty || 0) *
+    (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0) *
       (1 + Number(p.margin || 0) / 100), 0
   );
 
@@ -112,9 +113,64 @@ export default function App() {
   }
 
   function updatePart(index, key, value) {
-    setParts(old => old.map((p,i) =>
-      i === index ? {...p, [key]:value} : p
+    setParts(old => old.map((p, i) =>
+      i === index ? { ...p, [key]: value } : p
     ));
+  }
+
+  function resetForm() {
+    setCustomer("");
+    setPhone("");
+    setCar("");
+    setPlate("");
+    setFault("");
+    setParts([emptyPart()]);
+    setHours("0");
+    setMinutes("0");
+    setOther("0");
+    setStatus("Rozpracovaná");
+    setEditingId(null);
+  }
+
+  function openNewJob() {
+    resetForm();
+    setError("");
+    setPage("new");
+  }
+
+  function editJob(j) {
+    setError("");
+    setEditingId(j.id);
+    setCustomer(j.zakaznik || "");
+    setPhone(j.telefon || "");
+    setCar(j.vozidlo || "");
+    setPlate(j.spz || "");
+    setFault(j.porucha || "");
+
+    setParts(
+      Array.isArray(j.diely) && j.diely.length
+        ? j.diely.map(p => ({
+            name: p.name || "",
+            cost: String(p.cost ?? ""),
+            qty: p.qty ?? 1,
+            margin: p.margin ?? 20
+          }))
+        : [emptyPart()]
+    );
+
+    const workedHours = Number(j.odpracovane_hodiny || 0);
+    const wholeHours = Math.floor(workedHours);
+    const remainingMinutes = Math.round(
+      (workedHours - wholeHours) * 60
+    );
+
+    setHours(String(wholeHours));
+    setMinutes(String(remainingMinutes));
+    setOther(String(j.ostatne_naklady ?? 0));
+    setStatus(j.stav || "Rozpracovaná");
+
+    setPage("new");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function saveJob(e) {
@@ -128,16 +184,16 @@ export default function App() {
     setSaving(true);
     setError("");
 
-    const cleanParts = parts.filter(p => p.name.trim()).map(p => ({
-      name: p.name,
-      cost: Number(p.cost || 0),
-      qty: Number(p.qty || 0),
-      margin: Number(p.margin || 0)
-    }));
+    const cleanParts = parts
+      .filter(p => p.name.trim())
+      .map(p => ({
+        name: p.name.trim(),
+        cost: Number(p.cost || 0),
+        qty: Number(p.qty || 0),
+        margin: Number(p.margin || 0)
+      }));
 
     const record = {
-      user_id: session.user.id,
-      cislo: "AZ-" + Date.now().toString().slice(-8),
       zakaznik: customer.trim(),
       telefon: phone,
       vozidlo: car,
@@ -155,33 +211,44 @@ export default function App() {
       stav: status
     };
 
-    const { error } = await supabase
-      .from("zakazky")
-      .insert(record);
+    let result;
+
+    if (editingId !== null) {
+      result = await supabase
+        .from("zakazky")
+        .update(record)
+        .eq("id", editingId)
+        .eq("user_id", session.user.id);
+    } else {
+      result = await supabase
+        .from("zakazky")
+        .insert({
+          ...record,
+          user_id: session.user.id,
+          cislo: "AZ-" + Date.now().toString().slice(-8)
+        });
+    }
 
     setSaving(false);
 
-    if (error) {
-      setError("Uloženie zlyhalo: " + error.message);
+    if (result.error) {
+      setError("Uloženie zlyhalo: " + result.error.message);
       return;
     }
 
-    setCustomer("");
-    setPhone("");
-    setCar("");
-    setPlate("");
-    setFault("");
-    setParts([emptyPart()]);
-    setHours("0");
-    setMinutes("0");
-    setOther("0");
-    setStatus("Rozpracovaná");
-
+    resetForm();
     await loadJobs();
+    setPage("jobs");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    resetForm();
+    setError("");
     setPage("jobs");
   }
 
-  const card = (label,value) => (
+  const card = (label, value) => (
     <div className="stat">
       <small>{label}</small>
       <strong>{value}</strong>
@@ -189,7 +256,7 @@ export default function App() {
   );
 
   const filteredJobs = jobs.filter(j =>
-    [j.cislo,j.zakaznik,j.vozidlo,j.spz]
+    [j.cislo, j.zakaznik, j.vozidlo, j.spz]
       .join(" ").toLowerCase().includes(search.toLowerCase())
   );
 
@@ -204,13 +271,13 @@ export default function App() {
 
         <label>E-mail</label>
         <input type="email" required value={email}
-          onChange={e=>setEmail(e.target.value)}
-          placeholder="Tvoj e-mail"/>
+          onChange={e => setEmail(e.target.value)}
+          placeholder="Tvoj e-mail" />
 
         <label>Heslo</label>
         <input type="password" required value={password}
-          onChange={e=>setPassword(e.target.value)}
-          placeholder="Tvoje heslo"/>
+          onChange={e => setPassword(e.target.value)}
+          placeholder="Tvoje heslo" />
 
         {error && <div className="error">{error}</div>}
 
@@ -219,7 +286,7 @@ export default function App() {
         </button>
         <small>Autozona Manager · Bez DPH</small>
       </form>
-      <Styles/>
+      <Styles />
     </div>
   );
 
@@ -232,9 +299,9 @@ export default function App() {
         </div>
 
         <nav>
-          <button onClick={()=>setPage("dashboard")}>Prehľad</button>
-          <button onClick={()=>setPage("new")}>+ Nová zákazka</button>
-          <button onClick={()=>setPage("jobs")}>Zákazky</button>
+          <button onClick={() => setPage("dashboard")}>Prehľad</button>
+          <button onClick={openNewJob}>+ Nová zákazka</button>
+          <button onClick={() => setPage("jobs")}>Zákazky</button>
           <button onClick={logout}>Odhlásiť sa</button>
         </nav>
       </header>
@@ -244,93 +311,167 @@ export default function App() {
 
         {page === "dashboard" && <>
           <h2>Prehľad servisu</h2>
+
           <div className="stats">
-            {card("Počet zákaziek",jobs.length)}
-            {card("Tržby",money(jobs.reduce((s,j)=>s+Number(j.celkova_cena||0),0)))}
-            {card("Zisk z dielov",money(jobs.reduce((s,j)=>s+Number(j.predaj_diely||0)-Number(j.nakup_diely||0),0)))}
-            {card("Prevádzkový zisk",money(jobs.reduce((s,j)=>s+Number(j.zisk||0),0)))}
+            {card("Počet zákaziek", jobs.length)}
+            {card("Tržby", money(jobs.reduce(
+              (s, j) => s + Number(j.celkova_cena || 0), 0
+            )))}
+            {card("Zisk z dielov", money(jobs.reduce(
+              (s, j) => s + Number(j.predaj_diely || 0) -
+                Number(j.nakup_diely || 0), 0
+            )))}
+            {card("Prevádzkový zisk", money(jobs.reduce(
+              (s, j) => s + Number(j.zisk || 0), 0
+            )))}
           </div>
-          <button className="primary" onClick={()=>setPage("new")}>
+
+          <button className="primary" onClick={openNewJob}>
             + Vytvoriť zákazku
           </button>
+
           <h3>Posledné zákazky</h3>
-          {jobs.slice(0,5).map(j=>(
+
+          {jobs.slice(0, 5).map(j => (
             <div className="job" key={j.id}>
               <b>{j.cislo} · {j.vozidlo}</b>
               <span>{j.zakaznik} · {j.spz}</span>
               <strong>{money(j.zisk)} zisk</strong>
+              <button className="edit" onClick={() => editJob(j)}>
+                ✏️ Upraviť zákazku
+              </button>
             </div>
           ))}
+
           {!jobs.length && <p>Zatiaľ nemáš žiadne zákazky.</p>}
         </>}
 
+        
         {page === "new" && (
           <form onSubmit={saveJob}>
-            <h2>Nová zákazka</h2>
+            <h2>
+              {editingId !== null ? "✏️ Upraviť zákazku" : "Nová zákazka"}
+            </h2>
+
+            {editingId !== null && (
+              <div className="edit-info">
+                Upravuješ existujúcu zákazku. Zmeny sa uložia do pôvodného záznamu.
+              </div>
+            )}
+
             <section>
               <h3>1. Zákazník a vozidlo</h3>
+
               <label>Meno zákazníka *</label>
-              <input required value={customer} onChange={e=>setCustomer(e.target.value)}/>
+              <input required value={customer}
+                onChange={e => setCustomer(e.target.value)} />
+
               <label>Telefón</label>
-              <input value={phone} onChange={e=>setPhone(e.target.value)}/>
+              <input value={phone}
+                onChange={e => setPhone(e.target.value)} />
+
               <label>Značka a model *</label>
-              <input required value={car} onChange={e=>setCar(e.target.value)} placeholder="Škoda Octavia"/>
+              <input required value={car}
+                onChange={e => setCar(e.target.value)}
+                placeholder="Škoda Octavia" />
+
               <label>ŠPZ *</label>
-              <input required value={plate} onChange={e=>setPlate(e.target.value)}/>
+              <input required value={plate}
+                onChange={e => setPlate(e.target.value)} />
             </section>
 
             <section>
               <h3>2. Porucha a oprava</h3>
-              <textarea value={fault} onChange={e=>setFault(e.target.value)}/>
+              <textarea value={fault}
+                onChange={e => setFault(e.target.value)} />
             </section>
 
             <section>
               <h3>3. Náhradné diely</h3>
-              {parts.map((p,i)=>(
+
+              {parts.map((p, i) => (
                 <div className="part" key={i}>
                   <label>Názov dielu</label>
-                  <input value={p.name} onChange={e=>updatePart(i,"name",e.target.value)}/>
+                  <input value={p.name}
+                    onChange={e => updatePart(i, "name", e.target.value)} />
+
                   <div className="two">
                     <div>
                       <label>Nákupná cena (€)</label>
-                      <input type="number" min="0" step="0.01" value={p.cost} onChange={e=>updatePart(i,"cost",e.target.value)}/>
+                      <input type="number" min="0" step="0.01"
+                        value={p.cost}
+                        onChange={e => updatePart(i, "cost", e.target.value)} />
                     </div>
+
                     <div>
                       <label>Počet kusov</label>
-                      <input type="number" min="1" value={p.qty} onChange={e=>updatePart(i,"qty",e.target.value)}/>
+                      <input type="number" min="1"
+                        value={p.qty}
+                        onChange={e => updatePart(i, "qty", e.target.value)} />
                     </div>
                   </div>
+
                   <label>Marža</label>
-                  <select value={p.margin} onChange={e=>updatePart(i,"margin",e.target.value)}>
-                    {[10,20,30,40].map(v=><option key={v} value={v}>{v}%</option>)}
+                  <select value={p.margin}
+                    onChange={e => updatePart(i, "margin", e.target.value)}>
+                    {[10, 20, 30, 40].map(v =>
+                      <option key={v} value={v}>{v}%</option>
+                    )}
                   </select>
-                  <p>Predajná cena: <b>{money(Number(p.cost||0)*Number(p.qty||0)*(1+Number(p.margin||0)/100))}</b></p>
-                  {parts.length>1 && <button type="button" className="remove" onClick={()=>setParts(old=>old.filter((_,k)=>k!==i))}>Odstrániť diel</button>}
+
+                  <p>
+                    Predajná cena: <b>{money(
+                      Number(p.cost || 0) * Number(p.qty || 0) *
+                      (1 + Number(p.margin || 0) / 100)
+                    )}</b>
+                  </p>
+
+                  {parts.length > 1 && (
+                    <button type="button" className="remove"
+                      onClick={() => setParts(old =>
+                        old.filter((_, k) => k !== i)
+                      )}>
+                      Odstrániť diel
+                    </button>
+                  )}
                 </div>
               ))}
-              <button type="button" className="secondary" onClick={()=>setParts(old=>[...old,emptyPart()])}>+ Pridať ďalší diel</button>
+
+              <button type="button" className="secondary"
+                onClick={() => setParts(old => [...old, emptyPart()])}>
+                + Pridať ďalší diel
+              </button>
             </section>
 
             <section>
               <h3>4. Odpracovaný čas</h3>
+
               <div className="two">
                 <div>
                   <label>Hodiny</label>
-                  <input type="number" min="0" value={hours} onChange={e=>setHours(e.target.value)}/>
+                  <input type="number" min="0" value={hours}
+                    onChange={e => setHours(e.target.value)} />
                 </div>
+
                 <div>
                   <label>Minúty</label>
-                  <input type="number" min="0" max="59" value={minutes} onChange={e=>setMinutes(e.target.value)}/>
+                  <input type="number" min="0" max="59" value={minutes}
+                    onChange={e => setMinutes(e.target.value)} />
                 </div>
               </div>
+
               <p>Hodinovka: <b>30 €/hod.</b></p>
+
               <label>Ostatné náklady (€)</label>
-              <input type="number" min="0" step="0.01" value={other} onChange={e=>setOther(e.target.value)}/>
+              <input type="number" min="0" step="0.01"
+                value={other}
+                onChange={e => setOther(e.target.value)} />
             </section>
 
             <section>
               <h3>5. Stav zákazky</h3>
-              <select value={status} onChange={e=>setStatus(e.target.value)}>
+              <select value={status}
+                onChange={e => setStatus(e.target.value)}>
                 <option>Rozpracovaná</option>
                 <option>Dokončená</option>
                 <option>Zaplatená</option>
@@ -343,43 +484,67 @@ export default function App() {
               <p>Predaj dielov <b>{money(sale)}</b></p>
               <p>Práca <b>{money(labor)}</b></p>
               <p>Ostatné náklady <b>{money(other)}</b></p>
-              <hr/>
+              <hr />
               <p>Celková cena <b>{money(total)}</b></p>
               <h2>Prevádzkový zisk: {money(profit)}</h2>
               <small>Zisk pred daňami a neuvedenými režijnými nákladmi.</small>
             </section>
 
             <button className="primary wide" type="submit" disabled={saving}>
-              {saving ? "Ukladám..." : "Uložiť zákazku do cloudu"}
+              {saving ? "Ukladám..." :
+                editingId !== null ? "💾 Uložiť zmeny zákazky" :
+                  "Uložiť zákazku do cloudu"}
             </button>
+
+            {editingId !== null && (
+              <button type="button" className="cancel wide"
+                onClick={cancelEdit} disabled={saving}>
+                Zrušiť úpravu
+              </button>
+            )}
           </form>
         )}
 
         {page === "jobs" && <>
           <h2>Všetky zákazky</h2>
-          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Hľadať zákazníka, auto alebo ŠPZ"/>
-          {filteredJobs.map(j=>(
+
+          <input value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Hľadať zákazníka, auto alebo ŠPZ" />
+
+          {filteredJobs.map(j => (
             <div className="job" key={j.id}>
               <b>{j.cislo} · {j.vozidlo}</b>
               <span>{j.zakaznik} · {j.spz}</span>
               <span>{j.stav} · {new Date(j.created_at).toLocaleDateString("sk-SK")}</span>
               <strong>Cena: {money(j.celkova_cena)}</strong>
               <strong>Zisk: {money(j.zisk)}</strong>
+
+              <button className="edit" onClick={() => editJob(j)}>
+                ✏️ Upraviť zákazku
+              </button>
+
               <details>
                 <summary>Detail zákazky</summary>
                 <p>Telefón: {j.telefon}</p>
                 <p>Porucha: {j.porucha}</p>
-                <p>Čas: {Number(j.odpracovane_hodiny||0).toFixed(2)} hod.</p>
-                {(j.diely||[]).map((p,i)=><p key={i}>{p.name}: {money(p.cost)} · marža {p.margin}%</p>)}
+                <p>Čas: {Number(j.odpracovane_hodiny || 0).toFixed(2)} hod.</p>
+
+                {(j.diely || []).map((p, i) => (
+                  <p key={i}>
+                    {p.name}: {money(p.cost)} · Počet: {p.qty} · marža {p.margin}%
+                  </p>
+                ))}
               </details>
             </div>
           ))}
+
           {!filteredJobs.length && <p>Žiadne zákazky sa nenašli.</p>}
         </>}
       </main>
 
       <footer>Autozona Manager · Rožňava · EUR · Bez DPH</footer>
-      <Styles/>
+      <Styles />
     </div>
   );
 }
@@ -394,6 +559,7 @@ function Styles() {
       header small { color:#b9c9d5; }
       nav { display:flex; flex-wrap:wrap; gap:7px; }
       button { cursor:pointer; border:0; border-radius:7px; padding:11px 15px; font-weight:600; }
+      button:disabled { opacity:.6; cursor:not-allowed; }
       nav button { background:#294253; color:white; }
       main { max-width:1050px; margin:auto; padding:25px 18px; }
       section { background:white; padding:20px; margin:17px 0; border-radius:10px; }
@@ -409,12 +575,15 @@ function Styles() {
       .secondary { background:#e8eef2; color:#172b3b; }
       .wide { width:100%; padding:15px; font-size:16px; }
       .remove { background:#fce8e8; color:#a32b2b; }
+      .edit { background:#e5edf5; color:#174b70; margin-top:7px; }
+      .cancel { background:#e8eef2; color:#172b3b; margin:8px 0; }
       .part,.job { background:white; border:1px solid #e1e7eb; padding:15px; margin:12px 0; border-radius:9px; }
       .job { display:flex; flex-direction:column; gap:8px; }
       .summary { background:#e9f0f4; }
       .summary p { display:flex; justify-content:space-between; gap:10px; }
       .summary h2 { color:#176746; }
       .error { background:#fee9e9; color:#a12222; padding:12px; border-radius:7px; margin:12px 0; overflow-wrap:anywhere; }
+      .edit-info { background:#e5edf5; color:#174b70; padding:15px; border-radius:8px; margin:15px 0; }
       footer { text-align:center; padding:20px; color:#75838d; font-size:13px; }
       .login { min-height:100vh; display:grid; place-items:center; padding:20px; background:#172b3b; }
       .login-box { background:white; width:100%; max-width:400px; padding:30px; border-radius:14px; display:flex; flex-direction:column; }
