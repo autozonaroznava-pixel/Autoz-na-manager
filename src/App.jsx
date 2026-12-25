@@ -356,9 +356,23 @@ async function deleteJob(j) {
               <b>{j.cislo} · {j.vozidlo}</b>
               <span>{j.zakaznik} · {j.spz}</span>
               <strong>{money(j.zisk)} zisk</strong>
-              <button className="edit" onClick={() => editJob(j)}>
-                ✏️ Upraviť zákazku
-              </button>
+              <div className="job-actions">
+  <button
+    type="button"
+    className="edit"
+    onClick={() => editJob(j)}
+  >
+    ✏️ Upraviť zákazku
+  </button>
+
+  <button
+    type="button"
+    className="delete"
+    onClick={() => deleteJob(j)}
+  >
+    🗑️ Vymazať zákazku
+  </button>
+</div>
             </div>
           ))}
 
