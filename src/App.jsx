@@ -77,7 +77,18 @@ export default function App() {
   const monthlyExpenseTotal = monthExpenses.reduce(
     (s, e) => s + Number(e.suma || 0), 0
   );
+// Celkový zisk zo všetkých zákaziek
+const totalJobsProfit = jobs.reduce(
+  (s, j) => s + Number(j.zisk || 0), 0
+);
 
+// Všetky evidované výdavky
+const totalExpenses = expenses.reduce(
+  (s, e) => s + Number(e.suma || 0), 0
+);
+
+// Prevádzkový zisk po odpočítaní výdavkov
+const operatingProfit = totalJobsProfit - totalExpenses;
   useEffect(() => {
     let active = true;
 
