@@ -103,21 +103,23 @@ export default function App() {
     0
   );
 
-  // CELKOVÝ ZISK ZO VŠETKÝCH ZÁKAZIEK
+ // CELKOVÝ ZISK ZO VŠETKÝCH ZÁKAZIEK
 
- // Zisk zo všetkých zákaziek
-const totalJobsProfit = jobs.reduce((sum, job) => {
-  return sum + Number(job.zisk ?? 0);
-}, 0);
+const totalJobsProfit = jobs.reduce(
+  (sum, job) => sum + Number(job.zisk || 0),
+  0
+);
 
-// Súčet všetkých výdavkov
-const totalExpenses = expenses.reduce((sum, expense) => {
-  return sum + Number(expense.suma ?? 0);
-}, 0);
+// SÚČET VŠETKÝCH VÝDAVKOV
 
-// Konečný prevádzkový zisk
+const totalExpenses = expenses.reduce(
+  (sum, expense) => sum + Number(expense.suma || 0),
+  0
+);
+
+// KONEČNÝ PREVÁDZKOVÝ ZISK
+
 const operatingProfit = totalJobsProfit - totalExpenses;
-
   // VŠETKY VÝDAVKY
 
   const totalExpenses = expenses.reduce(
