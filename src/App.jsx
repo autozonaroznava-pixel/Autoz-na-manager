@@ -247,7 +247,26 @@ export default function App() {
     setError("");
     setPage("jobs");
   }
+async function deleteJob(j) {
+  const confirmDelete = window.confirm(
+    `Naozaj chceš vymazať zákazku ${j.cislo}?`
+  );
 
+  if (!confirmDelete) return;
+
+  const { error } = await supabase
+    .from("zakazky")
+    .delete()
+    .eq("id", j.id)
+    .eq("user_id", session.user.id);
+
+  if (error) {
+    setError("Vymazanie zlyhalo: " + error.message);
+    return;
+  }
+
+  await loadJobs();
+}
   const card = (label, value) => (
     <div className="stat">
       <small>{label}</small>
