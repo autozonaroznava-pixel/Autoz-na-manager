@@ -542,7 +542,13 @@ async function deleteJob(j) {
               <button className="edit" onClick={() => editJob(j)}>
                 ✏️ Upraviť zákazku
               </button>
-
+<button
+  type="button"
+  className="delete"
+  onClick={() => deleteJob(j)}
+>
+  🗑️ Vymazať zákazku
+</button>
              <details>
   <summary>Detail zákazky</summary>
 
@@ -606,6 +612,11 @@ function Styles() {
       .wide { width:100%; padding:15px; font-size:16px; }
       .remove { background:#fce8e8; color:#a32b2b; }
       .edit { background:#e5edf5; color:#174b70; margin-top:7px; }
+      .delete {
+  background:#fce8e8;
+  color:#b42323;
+  margin-top:7px;
+}
       .cancel { background:#e8eef2; color:#172b3b; margin:8px 0; }
       .part,.job { background:white; border:1px solid #e1e7eb; padding:15px; margin:12px 0; border-radius:9px; }
       .job { display:flex; flex-direction:column; gap:8px; }
