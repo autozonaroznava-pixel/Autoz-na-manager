@@ -482,8 +482,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
               (s, j) => s + Number(j.predaj_diely || 0) -
                 Number(j.nakup_diely || 0), 0
             )))}
-            {card("Prevádzkový zisk po výdavkoch", money(
-  jobs.reduce(
+            {card("Prevádzkový zisk po výdavkoch", money(operatingProfit))}
+
     (s, j) => s + Number(j.zisk || 0), 0
   ) -
   expenses.reduce(
