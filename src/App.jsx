@@ -2,13 +2,16 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 
-const money = n => Number(n || 0).toLocaleString("sk-SK", {
+const money = (n) => Number(n || 0).toLocaleString("sk-SK", {
   style: "currency",
   currency: "EUR"
 });
 
 const emptyPart = () => ({
-  name: "", cost: "", qty: 1, margin: 20
+  name: "",
+  cost: "",
+  qty: 1,
+  margin: 20
 });
 
 const now = new Date();
@@ -17,8 +20,10 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [jobs, setJobs] = useState([]);
   const [expenses, setExpenses] = useState([]);
+
   const [page, setPage] = useState("dashboard");
   const [error, setError] = useState("");
 
@@ -30,17 +35,25 @@ export default function App() {
   const [car, setCar] = useState("");
   const [plate, setPlate] = useState("");
   const [fault, setFault] = useState("");
+
   const [parts, setParts] = useState([emptyPart()]);
   const [hours, setHours] = useState("0");
   const [minutes, setMinutes] = useState("0");
   const [other, setOther] = useState("0");
+
   const [status, setStatus] = useState("Rozpracovaná");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
 
   // VÝDAVKY
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(
+    now.getMonth() + 1
+  );
+
+  const [selectedYear, setSelectedYear] = useState(
+    now.getFullYear()
+  );
+
   const [expenseName, setExpenseName] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseEditingId, setExpenseEditingId] = useState(null);
@@ -52,22 +65,33 @@ export default function App() {
     "September", "Október", "November", "December"
   ];
 
+  // VÝPOČET ZÁKAZKY
+
   const purchase = parts.reduce(
-    (s, p) => s + Number(p.cost || 0) * Number(p.qty || 0), 0
+    (s, p) =>
+      s + Number(p.cost || 0) * Number(p.qty || 0),
+    0
   );
 
   const sale = parts.reduce(
-    (s, p) => s + Number(p.cost || 0) *
+    (s, p) =>
+      s +
+      Number(p.cost || 0) *
       Number(p.qty || 0) *
-      (1 + Number(p.margin || 0) / 100), 0
+      (1 + Number(p.margin || 0) / 100),
+    0
   );
 
   const labor = (
-    Number(hours || 0) + Number(minutes || 0) / 60
+    Number(hours || 0) +
+    Number(minutes || 0) / 60
   ) * 30;
 
   const total = sale + labor;
+
   const profit = total - purchase - Number(other || 0);
+
+  // VÝDAVKY ZA VYBRANÝ MESIAC
 
   const monthExpenses = expenses.filter(e =>
     Number(e.mesiac) === Number(selectedMonth) &&
@@ -75,44 +99,60 @@ export default function App() {
   );
 
   const monthlyExpenseTotal = monthExpenses.reduce(
-    (s, e) => s + Number(e.suma || 0), 0
+    (s, e) => s + Number(e.suma || 0),
+    0
   );
-// Celkový zisk zo všetkých zákaziek
-const totalJobsProfit = jobs.reduce(
-  (s, j) => s + Number(j.zisk || 0), 0
-);
 
-// Všetky evidované výdavky
-const totalExpenses = expenses.reduce(
-  (s, e) => s + Number(e.suma || 0), 0
-);
+  // CELKOVÝ ZISK ZO VŠETKÝCH ZÁKAZIEK
 
-// Prevádzkový zisk po odpočítaní výdavkov
-const operatingProfit = totalJobsProfit - totalExpenses;
+  const totalJobsProfit = jobs.reduce(
+    (s, j) => s + Number(j.zisk || 0),
+    0
+  );
+
+  // VŠETKY VÝDAVKY
+
+  const totalExpenses = expenses.reduce(
+    (s, e) => s + Number(e.suma || 0),
+    0
+  );
+
+  // PREVÁDZKOVÝ ZISK
+  // Výsledok môže byť aj záporný.
+
+  const operatingProfit = totalJobsProfit - totalExpenses;
+
+  // PRIHLÁSENIE
+
   useEffect(() => {
     let active = true;
 
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
+
       if (error) setError(error.message);
+
       setSession(data?.session || null);
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        if (active) {
-          setSession(newSession);
-          setError("");
+    const { data: listener } =
+      supabase.auth.onAuthStateChange(
+        (_event, newSession) => {
+          if (active) {
+            setSession(newSession);
+            setError("");
+          }
         }
-      }
-    );
+      );
 
     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // NAČÍTANIE DÁT
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -152,6 +192,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setExpenses(data || []);
   }
 
+  // VÝDAVKY
+
   function resetExpenseForm() {
     setExpenseName("");
     setExpenseAmount("");
@@ -161,7 +203,11 @@ const operatingProfit = totalJobsProfit - totalExpenses;
   async function saveExpense(e) {
     e.preventDefault();
 
-    if (!expenseName.trim() || Number(expenseAmount) <= 0) {
+    if (
+      !expenseName.trim() ||
+      !Number.isFinite(Number(expenseAmount)) ||
+      Number(expenseAmount) <= 0
+    ) {
       setError("Vyplň názov výdavku a platnú sumu.");
       return;
     }
@@ -194,7 +240,10 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setExpenseSaving(false);
 
     if (result.error) {
-      setError("Uloženie výdavku zlyhalo: " + result.error.message);
+      setError(
+        "Uloženie výdavku zlyhalo: " +
+        result.error.message
+      );
       return;
     }
 
@@ -208,12 +257,15 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setExpenseAmount(String(e.suma));
     setSelectedMonth(Number(e.mesiac));
     setSelectedYear(Number(e.rok));
+
     setPage("expenses");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function deleteExpense(e) {
-    if (!window.confirm(`Naozaj chceš vymazať výdavok ${e.nazov}?`)) {
+    if (!window.confirm(
+      `Naozaj chceš vymazať výdavok ${e.nazov}?`
+    )) {
       return;
     }
 
@@ -230,6 +282,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
 
     await loadExpenses();
   }
+
+  // PRIHLÁSENIE A ODHLÁSENIE
 
   async function login(e) {
     e.preventDefault();
@@ -248,11 +302,17 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     if (error) setError(error.message);
   }
 
+  // NÁHRADNÉ DIELY
+
   function updatePart(index, key, value) {
-    setParts(old => old.map((p, i) =>
-      i === index ? { ...p, [key]: value } : p
-    ));
+    setParts(old =>
+      old.map((p, i) =>
+        i === index ? { ...p, [key]: value } : p
+      )
+    );
   }
+
+  // RESET FORMULÁRA ZÁKAZKY
 
   function resetForm() {
     setCustomer("");
@@ -274,9 +334,12 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setPage("new");
   }
 
+  // ÚPRAVA ZÁKAZKY
+
   function editJob(j) {
     setError("");
     setEditingId(j.id);
+
     setCustomer(j.zakaznik || "");
     setPhone(j.telefon || "");
     setCar(j.vozidlo || "");
@@ -296,6 +359,7 @@ const operatingProfit = totalJobsProfit - totalExpenses;
 
     const workedHours = Number(j.odpracovane_hodiny || 0);
     const wholeHours = Math.floor(workedHours);
+
     const remainingMinutes = Math.round(
       (workedHours - wholeHours) * 60
     );
@@ -308,6 +372,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setPage("new");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // ULOŽENIE ZÁKAZKY
 
   async function saveJob(e) {
     e.preventDefault();
@@ -336,14 +402,21 @@ const operatingProfit = totalJobsProfit - totalExpenses;
       spz: plate.toUpperCase(),
       porucha: fault,
       diely: cleanParts,
+
       odpracovane_hodiny:
-        Number(hours || 0) + Number(minutes || 0) / 60,
+        Number(hours || 0) +
+        Number(minutes || 0) / 60,
+
       nakup_diely: purchase,
       predaj_diely: sale,
       cena_prace: labor,
       ostatne_naklady: Number(other || 0),
+
       celkova_cena: total,
+
+      // Zisk jednej zákazky pred mesačnými výdavkami
       zisk: profit,
+
       stav: status
     };
 
@@ -374,6 +447,7 @@ const operatingProfit = totalJobsProfit - totalExpenses;
 
     resetForm();
     await loadJobs();
+
     setPage("jobs");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -383,6 +457,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     setError("");
     setPage("jobs");
   }
+
+  // VYMAZANIE ZÁKAZKY
 
   async function deleteJob(j) {
     const confirmDelete = window.confirm(
@@ -405,6 +481,8 @@ const operatingProfit = totalJobsProfit - totalExpenses;
     await loadJobs();
   }
 
+  // POMOCNÉ FUNKCIE
+
   const card = (label, value) => (
     <div className="stat">
       <small>{label}</small>
@@ -414,38 +492,56 @@ const operatingProfit = totalJobsProfit - totalExpenses;
 
   const filteredJobs = jobs.filter(j =>
     [j.cislo, j.zakaznik, j.vozidlo, j.spz]
-      .join(" ").toLowerCase().includes(search.toLowerCase())
+      .join(" ")
+      .toLowerCase()
+      .includes(search.toLowerCase())
   );
 
-  if (loading) return <div className="center">Načítavam...</div>;
+  if (loading) {
+    return <div className="center">Načítavam...</div>;
+  }
 
-  if (!session) return (
-    <div className="login">
-      <form className="login-box" onSubmit={login}>
-        <h1>🔧 AUTOzóna Rožňava</h1>
-        <p>MANAGER</p>
-        <h2>Prihlásenie</h2>
+  if (!session) {
+    return (
+      <div className="login">
+        <form className="login-box" onSubmit={login}>
+          <h1>🔧 AUTOzóna Rožňava</h1>
+          <p>MANAGER</p>
+          <h2>Prihlásenie</h2>
 
-        <label>E-mail</label>
-        <input type="email" required value={email}
-          onChange={e => setEmail(e.target.value)}
-          placeholder="Tvoj e-mail" />
+          <label>E-mail</label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="Tvoj e-mail"
+          />
 
-        <label>Heslo</label>
-        <input type="password" required value={password}
-          onChange={e => setPassword(e.target.value)}
-          placeholder="Tvoje heslo" />
+          <label>Heslo</label>
+          <input
+            type="password"
+            required
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="Tvoje heslo"
+          />
 
-        {error && <div className="error">{error}</div>}
+          {error && <div className="error">{error}</div>}
 
-        <button className="primary wide" type="submit">
-          Prihlásiť sa
-        </button>
-        <small>Autozona Manager</small>
-      </form>
-      <Styles />
-    </div>
-  );
+          <button className="primary wide" type="submit">
+            Prihlásiť sa
+          </button>
+
+          <small>Autozona Manager</small>
+        </form>
+
+        <Styles />
+      </div>
+    );
+  }
+
+  // ZAČIATOK VZHĽADU APLIKÁCIE
 
   return (
     <div className="app">
@@ -456,197 +552,198 @@ const operatingProfit = totalJobsProfit - totalExpenses;
         </div>
 
         <nav>
-          <button onClick={() => setPage("dashboard")}>Prehľad</button>
-          <button onClick={openNewJob}>+ Nová zákazka</button>
-          <button onClick={() => setPage("jobs")}>Zákazky</button>
+          <button onClick={() => setPage("dashboard")}>
+            Prehľad
+          </button>
+
+          <button onClick={openNewJob}>
+            + Nová zákazka
+          </button>
+
+          <button onClick={() => setPage("jobs")}>
+            Zákazky
+          </button>
+
           <button onClick={() => {
             setError("");
             setPage("expenses");
-          }}>Výdavky</button>
-          <button onClick={logout}>Odhlásiť sa</button>
+          }}>
+            Výdavky
+          </button>
+
+          <button onClick={logout}>
+            Odhlásiť sa
+          </button>
         </nav>
       </header>
 
       <main>
         {error && <div className="error">{error}</div>}
 
-        {page === "dashboard" && <>
-          <h2>Prehľad servisu</h2>
+        {/* PREHĽAD */}
 
-          <div className="stats">
-  {card("Počet zákaziek", jobs.length)}
+        {page === "dashboard" && (
+          <>
+            <h2>Prehľad servisu</h2>
 
-  {card("Tržby", money(jobs.reduce(
-    (s, j) => s + Number(j.celkova_cena || 0), 0
-  )))}
+            <div className="stats">
+              {card("Počet zákaziek", jobs.length)}
 
-  {card("Zisk z dielov", money(jobs.reduce(
-    (s, j) => s + Number(j.predaj_diely || 0) -
-      Number(j.nakup_diely || 0), 0
-  )))}
-
-  {card(
-    "Zisk zo zákaziek",
-    money(totalJobsProfit)
-  )}
-
-  {card(
-    "Všetky výdavky",
-    money(totalExpenses)
-  )}
-
-  {card(
-    "PREVÁDZKOVÝ ZISK PO VÝDAVKOCH",
-    money(operatingProfit)
-  )}
-
-  {card("Výdavky tento mesiac", money(
-    expenses
-      .filter(e =>
-        Number(e.mesiac) === now.getMonth() + 1 &&
-        Number(e.rok) === now.getFullYear()
-      )
-      .reduce((s, e) => s + Number(e.suma || 0), 0)
-  ))}
-</div>
-            {card("Prevádzkový zisk po výdavkoch", money(operatingProfit))}
-
-    (s, j) => s + Number(j.zisk || 0), 0
-  ) -
-  expenses.reduce(
-    (s, e) => s + Number(e.suma || 0), 0
-  )
-))}
-            {card("Výdavky tento mesiac", money(
-              expenses.filter(e =>
-                Number(e.mesiac) === now.getMonth() + 1 &&
-                Number(e.rok) === now.getFullYear()
-              ).reduce((s, e) => s + Number(e.suma || 0), 0)
-            ))}
-          </div>
-
-          <button className="primary" onClick={openNewJob}>
-            + Vytvoriť zákazku
-          </button>
-
-          <button className="secondary"
-            onClick={() => setPage("expenses")}>
-            + Spravovať mesačné výdavky
-          </button>
-
-          <h3>Posledné zákazky</h3>
-
-          {jobs.slice(0, 5).map(j => (
-            <div className="job" key={j.id}>
-              <b>{j.cislo} · {j.vozidlo}</b>
-              <span>{j.zakaznik} · {j.spz}</span>
-              <strong>{money(j.zisk)} zisk</strong>
-              <div className="job-actions">
-                <button type="button" className="edit"
-                  onClick={() => editJob(j)}>
-                  ✏️ Upraviť zákazku
-                </button>
-                <button type="button" className="delete"
-                  onClick={() => deleteJob(j)}>
-                  🗑️ Vymazať zákazku
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {!jobs.length && <p>Zatiaľ nemáš žiadne zákazky.</p>}
-        </>}
-
-        {page === "expenses" && <>
-          <h2>💶 Mesačné výdavky</h2>
-
-          <section>
-            <h3>Vybraný mesiac</h3>
-
-            <div className="two">
-              <div>
-                <label>Mesiac</label>
-                <select value={selectedMonth}
-                  onChange={e => setSelectedMonth(Number(e.target.value))}>
-                  {months.map((m, i) => (
-                    <option key={i} value={i + 1}>{m}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label>Rok</label>
-                <select value={selectedYear}
-                  onChange={e => setSelectedYear(Number(e.target.value))}>
-                  {[now.getFullYear() - 1, now.getFullYear(),
-                    now.getFullYear() + 1, now.getFullYear() + 2].map(y => (
-                    <option key={y} value={y}>{y}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="expense-total">
-              <small>Celkové výdavky – {months[selectedMonth - 1]} {selectedYear}</small>
-              <strong>{money(monthlyExpenseTotal)}</strong>
-            </div>
-          </section>
-
-          <section>
-            <h3>{expenseEditingId !== null ? "Upraviť výdavok" : "Pridať nový výdavok"}</h3>
-
-            <form onSubmit={saveExpense}>
-              <label>Názov výdavku</label>
-              <input required value={expenseName}
-                onChange={e => setExpenseName(e.target.value)}
-                placeholder="Napr. Nájom, elektrina, voda..." />
-
-              <label>Suma (€)</label>
-              <input required type="number" min="0.01" step="0.01"
-                value={expenseAmount}
-                onChange={e => setExpenseAmount(e.target.value)}
-                placeholder="360" />
-
-              <button className="primary wide" type="submit"
-                disabled={expenseSaving}>
-                {expenseSaving ? "Ukladám..." :
-                  expenseEditingId !== null ? "Uložiť zmeny" : "+ Pridať výdavok"}
-              </button>
-
-              {expenseEditingId !== null && (
-                <button type="button" className="cancel wide"
-                  onClick={resetExpenseForm}>
-                  Zrušiť úpravu
-                </button>
+              {card(
+                "Tržby",
+                money(jobs.reduce(
+                  (s, j) => s + Number(j.celkova_cena || 0),
+                  0
+                ))
               )}
-            </form>
-          </section>
 
-          <h3>Výdavky za {months[selectedMonth - 1]} {selectedYear}</h3>
+              {card(
+                "Zisk z dielov",
+                money(jobs.reduce(
+                  (s, j) =>
+                    s +
+                    Number(j.predaj_diely || 0) -
+                    Number(j.nakup_diely || 0),
+                  0
+                ))
+              )}
 
-          {monthExpenses.map(e => (
-            <div className="job" key={e.id}>
-              <b>{e.nazov}</b>
-              <strong>{money(e.suma)}</strong>
+              {card(
+                "Zisk zo zákaziek",
+                money(totalJobsProfit)
+              )}
 
-              <div className="job-actions">
-                <button className="edit" type="button"
-                  onClick={() => editExpense(e)}>
-                  ✏️ Upraviť
-                </button>
+              {card(
+                "Všetky výdavky",
+                money(totalExpenses)
+              )}
 
-                <button className="delete" type="button"
-                  onClick={() => deleteExpense(e)}>
-                  🗑️ Vymazať
-                </button>
-              </div>
+              {card(
+                "PREVÁDZKOVÝ ZISK PO VÝDAVKOCH",
+                money(operatingProfit)
+              )}
+
+              {card(
+                "Výdavky tento mesiac",
+                money(
+                  expenses
+                    .filter(e =>
+                      Number(e.mesiac) === now.getMonth() + 1 &&
+                      Number(e.rok) === now.getFullYear()
+                    )
+                    .reduce(
+                      (s, e) => s + Number(e.suma || 0),
+                      0
+                    )
+                )
+              )}
             </div>
-          ))}
 
-          {!monthExpenses.length && (
-            <p>Na tento mesiac zatiaľ nemáš pridané žiadne výdavky.</p>
-          )}
-        </>}
+            <button className="primary" onClick={openNewJob}>
+              + Vytvoriť zákazku
+            </button>
+
+            <button
+              className="secondary"
+              onClick={() => setPage("expenses")}
+            >
+              + Spravovať mesačné výdavky
+            </button>
+
+            <h3>Posledné zákazky</h3>
+
+            {jobs.slice(0, 5).map(j => (
+              <div className="job" key={j.id}>
+                <b>{j.cislo} · {j.vozidlo}</b>
+                <span>{j.zakaznik} · {j.spz}</span>
+                <strong>{money(j.zisk)} zisk</strong>
+
+                <div className="job-actions">
+                  <button
+                    type="button"
+                    className="edit"
+                    onClick={() => editJob(j)}
+                  >
+                    ✏️ Upraviť zákazku
+                  </button>
+
+                  <button
+                    type="button"
+                    className="delete"
+                    onClick={() => deleteJob(j)}
+                  >
+                    🗑️ Vymazať zákazku
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {!jobs.length && (
+              <p>Zatiaľ nemáš žiadne zákazky.</p>
+            )}
+          </>
+        )}
+
+        {/* MESAČNÉ VÝDAVKY */}
+
+        {page === "expenses" && (
+          <>
+            <h2>💶 Mesačné výdavky</h2>
+
+            <section>
+              <h3>Vybraný mesiac</h3>
+
+              <div className="two">
+                <div>
+                  <label>Mesiac</label>
+
+                  <select
+                    value={selectedMonth}
+                    onChange={e =>
+                      setSelectedMonth(Number(e.target.value))
+                    }
+                  >
+                    {months.map((m, i) => (
+                      <option key={i} value={i + 1}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label>Rok</label>
+
+                  <select
+                    value={selectedYear}
+                    onChange={e =>
+                      setSelectedYear(Number(e.target.value))
+                    }
+                  >
+                    {[
+                      now.getFullYear() - 1,
+                      now.getFullYear(),
+                      now.getFullYear() + 1,
+                      now.getFullYear() + 2
+                    ].map(y => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="expense-total">
+                <small>
+                  Celkové výdavky – {months[selectedMonth - 1]} {selectedYear}
+                </small>
+
+                <strong>{money(monthlyExpenseTotal)}</strong>
+              </div>
+            </section>
+          </>
+        )}
 
         {page === "new" && (
           <form onSubmit={saveJob}>
