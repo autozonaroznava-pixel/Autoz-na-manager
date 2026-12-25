@@ -593,7 +593,7 @@ async function deleteJob(j) {
         </>}
       </main>
 
-      <footer>Autozona Manager · Rožňava · EUR · Bez DPH</footer>
+      <footer>Autozona Manager </footer>
       <Styles />
     </div>
   );
